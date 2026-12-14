@@ -1,5 +1,5 @@
 function sum(a, b) {
     return a + b;
 }
-//test comment to check cache
+//test comment
 module.exports = { sum };
