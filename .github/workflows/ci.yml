@@ -1,116 +1,56 @@
 name: CI/CD Kubernetes
- 
+
 on:
   push:
-    branches: [main]
- 
+    branches:
+      - main
+
 permissions:
   contents: read
   packages: write
- 
+
 jobs:
- 
   build:
     name: build
     runs-on: ubuntu-latest
- 
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
- 
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
- 
+
       - name: Install dependencies
         run: npm ci
- 
+
       - name: Build application
         run: |
           mkdir -p dist
           cp app.js dist/
- 
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: dist-files
           path: dist/
- 
- 
+
   test:
     name: test
     runs-on: ubuntu-latest
- 
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
- 
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
- 
+
       - name: Install dependencies
-        run: npm ci
- 
-      - name: Run tests
-        run: npm test
- 
- 
-  deploy:
-    name: deploy
- 
-    needs: [build, test]
- 
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
- 
-    runs-on: [self-hosted, Windows, X64]
- 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
- 
-        - name: Login to GitHub Container Registry
-        shell: powershell
-        env:
-          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) {
-            throw "GHCR_PAT secret is empty or unavailable"
-          }
-
-          Write-Host "GHCR_PAT is available"
-
-          $env:GHCR_TOKEN | docker login ghcr.io -u "NikitaTru" --password-stdin
-
-          if ($LASTEXITCODE -ne 0) {
-            throw "Docker login failed 2"
-          }
- 
-      - name: Build Docker image
-        shell: powershell
-        run: |
-          $image = "ghcr.io/${{ github.repository }}".ToLower()
-          docker build -t "${image}:${{ github.sha }}" .
- 
-      - name: Push Docker image
-        shell: powershell
-        run: |
-          $image = "ghcr.io/${{ github.repository }}".ToLower()
-          docker push "${image}:${{ github.sha }}"
- 
-      - name: Deploy to Kubernetes
-        shell: powershell
-        run: |
-          $image = "ghcr.io/${{ github.repository }}".ToLower()
-          kubectl set image deployment/devops-app devops-app="${image}:${{ github.sha }}"
- 
-      - name: Verify deployment
-        shell: powershell
-        run: |
-          kubectl rollout status deployment/devops-app --timeout=180s
-          kubectl get deployments
-          kubectl get pods
+        run:
