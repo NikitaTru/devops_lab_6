@@ -53,4 +53,74 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run:
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+  deploy:
+    name: deploy
+    needs: [build, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, X64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check GHCR secret
+        shell: powershell
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) {
+            throw "GHCR_PAT secret is missing"
+          }
+          Write-Host "GHCR_PAT is available"
+
+      - name: Login to GitHub Container Registry
+        shell: powershell
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
+        run: |
+          $env:GHCR_TOKEN | docker login ghcr.io -u "NikitaTru" --password-stdin
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker login failed"
+          }
+
+      - name: Build Docker image
+        shell: powershell
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          docker build -t "${image}:${{ github.sha }}" .
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker build failed"
+          }
+
+      - name: Push Docker image
+        shell: powershell
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          docker push "${image}:${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker push failed"
+          }
+
+      - name: Deploy to Kubernetes
+        shell: powershell
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          kubectl set image deployment/devops-app devops-app="${image}:${{ github.sha }}"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Kubernetes deployment failed"
+          }
+
+      - name: Verify deployment
+        shell: powershell
+        run: |
+          kubectl rollout status deployment/devops-app --timeout=180s
+          if ($LASTEXITCODE -ne 0) {
+            throw "Kubernetes rollout failed"
+          }
+          kubectl get deployments
+          kubectl get pods
