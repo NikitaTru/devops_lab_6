@@ -68,6 +68,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check runner environment
+        shell: powershell
+        run: |
+          Write-Host "Windows user: $env:USERNAME"
+          Write-Host "Runner OS: $env:RUNNER_OS"
+          docker context show
+
       - name: Login to GitHub Container Registry
         shell: powershell
         env:
