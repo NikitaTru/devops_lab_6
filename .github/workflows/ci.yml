@@ -74,32 +74,32 @@ jobs:
         uses: actions/checkout@v4
  
       - name: Login to GitHub Container Registry
-        shell: pwsh
+        shell: powershell
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $env:GHCR_TOKEN | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
  
       - name: Build Docker image
-        shell: pwsh
+        shell: powershell
         run: |
           $image = "ghcr.io/${{ github.repository }}".ToLower()
           docker build -t "${image}:${{ github.sha }}" .
  
       - name: Push Docker image
-        shell: pwsh
+        shell: powershell
         run: |
           $image = "ghcr.io/${{ github.repository }}".ToLower()
           docker push "${image}:${{ github.sha }}"
  
       - name: Deploy to Kubernetes
-        shell: pwsh
+        shell: powershell
         run: |
           $image = "ghcr.io/${{ github.repository }}".ToLower()
           kubectl set image deployment/devops-app devops-app="${image}:${{ github.sha }}"
  
       - name: Verify deployment
-        shell: pwsh
+        shell: powershell
         run: |
           kubectl rollout status deployment/devops-app --timeout=180s
           kubectl get deployments
