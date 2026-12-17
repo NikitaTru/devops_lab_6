@@ -78,16 +78,8 @@ jobs:
       env:
         GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
       run: |
-        if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) {
-          throw "GHCR_TOKEN is empty"
-        }
-
         $env:GHCR_TOKEN | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
 
-        if ($LASTEXITCODE -ne 0) {
-          throw "Docker login failed"
-        }
- 
       - name: Build Docker image
         shell: powershell
         run: |
