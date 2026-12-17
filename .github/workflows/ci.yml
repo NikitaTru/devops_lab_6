@@ -68,22 +68,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check GHCR secret
-        shell: powershell
-        env:
-          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) {
-            throw "GHCR_PAT secret is missing"
-          }
-          Write-Host "GHCR_PAT is available"
-
       - name: Login to GitHub Container Registry
         shell: powershell
         env:
-          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $env:GHCR_TOKEN | docker login ghcr.io -u "NikitaTru" --password-stdin
+          if ([string]::IsNullOrWhiteSpace($env:GHCR_TOKEN)) {
+            throw "GITHUB_TOKEN is unavailable"
+          }
+
+          $env:GHCR_TOKEN | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
           if ($LASTEXITCODE -ne 0) {
             throw "Docker login failed"
           }
