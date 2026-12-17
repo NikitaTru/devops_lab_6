@@ -74,12 +74,15 @@ jobs:
         uses: actions/checkout@v4
  
       - name: Login to GitHub Container Registry
-      shell: powershell
-      env:
-        GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
-      run: |
-        $env:GHCR_TOKEN | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
-
+        shell: powershell
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_PAT }}
+        run: |
+          $env:GHCR_TOKEN | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          if ($LASTEXITCODE -ne 0) {
+            throw "Docker login failed"
+          }
+ 
       - name: Build Docker image
         shell: powershell
         run: |
