@@ -1,34 +1,106 @@
-name: CI
-
+name: CI/CD Kubernetes
+ 
 on:
   push:
     branches: [main]
-
+ 
+permissions:
+  contents: read
+  packages: write
+ 
 jobs:
-  build-and-test:
+ 
+  build:
+    name: build
     runs-on: ubuntu-latest
-
+ 
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+ 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-
-      - run: npm install
-
-      - run: npm test
-
-      - name: Build
+          cache: npm
+ 
+      - name: Install dependencies
+        run: npm ci
+ 
+      - name: Build application
         run: |
           mkdir -p dist
-          echo "build ok" > dist/result.txt
-
-      - name: Upload build artifact
+          cp app.js dist/
+ 
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: dist-files
           path: dist/
-
-
+ 
+ 
+  test:
+    name: test
+    runs-on: ubuntu-latest
+ 
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+ 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+ 
+      - name: Install dependencies
+        run: npm ci
+ 
+      - name: Run tests
+        run: npm test
+ 
+ 
+  deploy:
+    name: deploy
+ 
+    needs: [build, test]
+ 
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+ 
+    runs-on: [self-hosted, Windows, X64]
+ 
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+ 
+      - name: Login to GitHub Container Registry
+        shell: pwsh
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $env:GHCR_TOKEN | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+ 
+      - name: Build Docker image
+        shell: pwsh
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          docker build -t "${image}:${{ github.sha }}" .
+ 
+      - name: Push Docker image
+        shell: pwsh
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          docker push "${image}:${{ github.sha }}"
+ 
+      - name: Deploy to Kubernetes
+        shell: pwsh
+        run: |
+          $image = "ghcr.io/${{ github.repository }}".ToLower()
+          kubectl set image deployment/devops-app devops-app="${image}:${{ github.sha }}"
+ 
+      - name: Verify deployment
+        shell: pwsh
+        run: |
+          kubectl rollout status deployment/devops-app --timeout=180s
+          kubectl get deployments
+          kubectl get pods
